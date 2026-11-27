@@ -114,7 +114,7 @@ function submitLogin() {
 
         <div class="signup-prompt">
           <span>Non hai ancora un account?</span>
-          <span class="signup-note">La registrazione arriverà presto.</span>
+          <RouterLink class="signup-note" to="/register">Registrati</RouterLink>
         </div>
       </div>
     </section>
@@ -576,6 +576,18 @@ function submitLogin() {
 
 .signup-note {
   color: var(--login-cyan);
+  text-decoration: none;
+}
+
+.signup-note:hover {
+  color: #a3f3e8;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.signup-note:focus-visible {
+  outline: 2px solid var(--login-cyan);
+  outline-offset: 4px;
 }
 
 .login-footer {
