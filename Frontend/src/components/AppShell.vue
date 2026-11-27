@@ -88,7 +88,7 @@ function focusSearch() {
 
         <div class="topbar-actions">
           <span class="preview-badge"><span></span> Anteprima</span>
-          <button class="avatar" type="button" aria-label="Profilo utente">M</button>
+          <RouterLink class="avatar" to="/login" aria-label="Accedi al tuo account">M</RouterLink>
         </div>
       </header>
 
