@@ -20,7 +20,7 @@ type StoredSession = Pick<AuthResponse, 'accessToken' | 'user'>
 
 const sessionStorageKey = 'spotibyle.auth.session'
 const localStorageKey = 'spotibyle.auth.persistent'
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '')
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '')
 
 export class AuthApiError extends Error {
   constructor(
@@ -59,8 +59,10 @@ function isStoredSession(value: unknown): value is StoredSession {
 }
 
 function loadStoredSession(): StoredSession | null {
-  for (const storage of [window.sessionStorage, window.localStorage]) {
-    const key = storage === window.sessionStorage ? sessionStorageKey : localStorageKey
+  for (const [storage, key] of [
+    [window.sessionStorage, sessionStorageKey],
+    [window.localStorage, localStorageKey],
+  ] as const) {
     const value = storage.getItem(key)
     if (!value) continue
 
@@ -81,7 +83,7 @@ async function postAuthRequest(
   path: string,
   payload: Record<string, string>,
 ): Promise<AuthResponse> {
-  const response = await fetch(`${apiBaseUrl}/auth/${path}`, {
+  const response = await fetch(`${API_BASE_URL}/auth/${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),

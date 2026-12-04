@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useMusicStore } from '../stores/music'
+import { useAuthStore } from '../stores/auth'
+import { getTrackErrorMessage, useMusicStore } from '../stores/music'
 
 const music = useMusicStore()
+const auth = useAuthStore()
 const sortBy = ref<'recent' | 'title' | 'artist'>('recent')
-const showUploadInfo = ref(false)
+const uploadMessage = ref('')
+const uploadInput = ref<HTMLInputElement | null>(null)
 
 const sortedTracks = computed(() => {
   const tracks = [...music.filteredTracks]
@@ -23,11 +26,34 @@ const totalDuration = computed(() => {
 })
 
 function formatAddedDate(date: string) {
+  if (!date) return '—'
+
   return new Intl.DateTimeFormat('it-IT', {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
   }).format(new Date(`${date}T12:00:00`))
+}
+
+function chooseFile() {
+  uploadInput.value?.click()
+}
+
+async function uploadSelectedFile(event: Event) {
+  const input = event.currentTarget
+  if (!(input instanceof HTMLInputElement)) return
+
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+
+  uploadMessage.value = ''
+  try {
+    await music.uploadTrack(file)
+    uploadMessage.value = `${file.name} è stato aggiunto alla libreria.`
+  } catch (error) {
+    uploadMessage.value = getTrackErrorMessage(error)
+  }
 }
 </script>
 
@@ -41,11 +67,24 @@ function formatAddedDate(date: string) {
           Tutti i tuoi brani, pronti da ritrovare e ascoltare.
         </p>
       </div>
-      <button class="upload-button" type="button" @click="showUploadInfo = true">
+      <input
+        ref="uploadInput"
+        class="upload-input"
+        type="file"
+        accept=".mp3,audio/mpeg"
+        aria-label="Seleziona un file MP3"
+        @change="uploadSelectedFile"
+      >
+      <button
+        class="upload-button"
+        type="button"
+        :disabled="music.isUploading"
+        @click="chooseFile"
+      >
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 14v5h14v-5" />
         </svg>
-        Aggiungi brani
+        {{ music.isUploading ? 'Caricamento…' : 'Aggiungi brano' }}
       </button>
     </header>
 
@@ -82,6 +121,9 @@ function formatAddedDate(date: string) {
     </section>
 
     <section class="library-tracks-section" aria-labelledby="library-tracks-title">
+      <p v-if="uploadMessage" class="library-feedback" role="status">
+        {{ uploadMessage }}
+      </p>
       <div class="library-section-heading">
         <div>
           <p class="library-eyebrow">IL TUO ARCHIVIO AUDIO</p>
@@ -111,7 +153,21 @@ function formatAddedDate(date: string) {
           </span>
         </div>
 
-        <div v-if="sortedTracks.length" class="track-rows">
+        <div v-if="music.isLoadingTracks" class="library-empty-state">
+          <span aria-hidden="true">♫</span>
+          <h3>Caricamento della libreria</h3>
+          <p>Un momento, stiamo recuperando i tuoi brani.</p>
+        </div>
+        <div v-else-if="music.loadError" class="library-empty-state">
+          <span aria-hidden="true">!</span>
+          <h3>Non riesco a caricare la libreria</h3>
+          <p>{{ music.loadError }}</p>
+          <RouterLink v-if="!auth.isAuthenticated" to="/login">Accedi di nuovo</RouterLink>
+          <button v-else class="library-retry" type="button" @click="music.loadTracks()">
+            Riprova
+          </button>
+        </div>
+        <div v-else-if="sortedTracks.length" class="track-rows">
           <div
             v-for="(track, index) in sortedTracks"
             :key="track.id"
@@ -165,46 +221,34 @@ function formatAddedDate(date: string) {
 
         <div v-else class="library-empty-state">
           <span aria-hidden="true">⌕</span>
-          <h3>Nessun brano trovato</h3>
-          <p>Prova a cercare un altro titolo, artista o album.</p>
+          <h3>{{ music.searchQuery ? 'Nessun brano trovato' : 'La libreria è vuota' }}</h3>
+          <p>
+            {{
+              music.searchQuery
+                ? 'Prova a cercare un altro titolo, artista o album.'
+                : 'Aggiungi un MP3 per iniziare a creare la tua collezione.'
+            }}
+          </p>
         </div>
       </div>
 
-      <p class="library-demo-caption">Anteprima · i brani mostrati sono dati dimostrativi</p>
     </section>
-
-    <div v-if="showUploadInfo" class="upload-modal-backdrop" @click.self="showUploadInfo = false">
-      <section
-        class="upload-info-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="upload-modal-title"
-      >
-        <button
-          class="modal-close"
-          type="button"
-          aria-label="Chiudi"
-          @click="showUploadInfo = false"
-        >
-          ×
-        </button>
-        <span class="modal-icon" aria-hidden="true">♫</span>
-        <p class="library-eyebrow">PROSSIMAMENTE</p>
-        <h2 id="upload-modal-title">Aggiungi la tua musica</h2>
-        <p>
-          Il caricamento dei file MP3 sarà disponibile quando collegheremo questa pagina alle API.
-        </p>
-        <button class="modal-confirm" type="button" @click="showUploadInfo = false">
-          Va bene
-        </button>
-      </section>
-    </div>
   </div>
 </template>
 
 <style scoped>
 .library-view {
   padding-top: 5px;
+}
+
+.upload-input {
+  display: none;
+}
+
+.library-feedback {
+  margin-bottom: 15px;
+  color: var(--accent-cyan);
+  font-size: 12px;
 }
 
 .library-intro,
@@ -275,6 +319,12 @@ function formatAddedDate(date: string) {
   transform: translateY(-1px);
   border-color: rgb(180 155 255 / 55%);
   background: linear-gradient(120deg, rgb(180 155 255 / 19%), rgb(105 225 210 / 12%));
+}
+
+.upload-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+  transform: none;
 }
 
 .upload-button svg {
@@ -463,88 +513,19 @@ function formatAddedDate(date: string) {
   font-size: 11px;
 }
 
-.library-demo-caption {
-  margin-top: 10px;
-  color: #8589a2;
-  font-size: 9px;
-  text-align: right;
-}
-
-.upload-modal-backdrop {
-  position: fixed;
-  z-index: 20;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgb(5 6 13 / 72%);
-  backdrop-filter: blur(7px);
-}
-
-.upload-info-modal {
-  position: relative;
-  width: min(100%, 390px);
-  padding: 30px;
-  border: 1px solid rgb(180 155 255 / 22%);
-  border-radius: 16px;
-  background:
-    radial-gradient(circle at 100% 0, rgb(105 225 210 / 8%), transparent 45%),
-    #171927;
-  box-shadow: 0 25px 90px rgb(0 0 0 / 45%);
-}
-
-.modal-close {
-  position: absolute;
-  top: 12px;
-  right: 14px;
-  width: 30px;
-  height: 30px;
-  border: 0;
-  border-radius: 50%;
-  background: #24263a;
-  color: #b7bacb;
-  cursor: pointer;
-  font-size: 21px;
-}
-
-.modal-icon {
-  display: grid;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 20px;
-  place-items: center;
-  border: 1px solid rgb(105 225 210 / 18%);
-  border-radius: 12px;
-  background: rgb(105 225 210 / 9%);
+.library-empty-state :is(a, .library-retry) {
+  margin-top: 12px;
   color: var(--accent-cyan);
-  font-size: 22px;
-}
-
-.upload-info-modal h2 {
-  margin-bottom: 10px;
-  color: var(--text-primary);
-  font-size: 21px;
-  font-weight: 650;
-  letter-spacing: -0.5px;
-}
-
-.upload-info-modal > p:not(.library-eyebrow) {
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-.modal-confirm {
-  min-height: 37px;
-  margin-top: 22px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 7px;
-  background: linear-gradient(110deg, var(--accent), var(--accent-cyan));
-  color: #151421;
-  cursor: pointer;
   font-size: 11px;
-  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.library-retry {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 @media (max-width: 1000px) {

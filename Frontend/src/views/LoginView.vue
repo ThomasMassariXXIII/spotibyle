@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BrandMark from '../components/BrandMark.vue'
 import { getAuthErrorMessage, useAuthStore } from '../stores/auth'
 
@@ -12,6 +12,14 @@ const isSubmitting = ref(false)
 const message = ref('')
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
+
+function getPostLoginPath() {
+  const redirect = route.query.redirect
+  return typeof redirect === 'string' && redirect.startsWith('/') && !redirect.startsWith('//')
+    ? redirect
+    : { name: 'home' }
+}
 
 async function submitLogin() {
   if (isSubmitting.value) return
@@ -20,7 +28,7 @@ async function submitLogin() {
   message.value = ''
   try {
     await auth.login(email.value, password.value, remember.value)
-    await router.replace({ name: 'home' })
+    await router.replace(getPostLoginPath())
   } catch (error) {
     message.value = getAuthErrorMessage(error)
   } finally {

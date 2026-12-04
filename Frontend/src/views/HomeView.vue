@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import BrandMark from '../components/BrandMark.vue'
 import { useMusicStore } from '../stores/music'
+import { useAuthStore } from '../stores/auth'
 
 const music = useMusicStore()
+const auth = useAuthStore()
 </script>
 
 <template>
@@ -64,7 +66,21 @@ const music = useMusicStore()
         </span>
       </div>
 
-      <div v-if="music.filteredTracks.length" class="track-rows">
+      <div v-if="music.isLoadingTracks" class="empty-search">
+        <span class="empty-search-icon" aria-hidden="true">♫</span>
+        <p>Caricamento dei tuoi brani</p>
+        <span>Un momento, stiamo recuperando la tua libreria.</span>
+      </div>
+      <div v-else-if="music.loadError" class="empty-search">
+        <span class="empty-search-icon" aria-hidden="true">!</span>
+        <p>Non riesco a caricare la libreria</p>
+        <span>{{ music.loadError }}</span>
+        <RouterLink v-if="!auth.isAuthenticated" to="/login">Accedi di nuovo</RouterLink>
+        <button v-else class="track-load-retry" type="button" @click="music.loadTracks()">
+          Riprova
+        </button>
+      </div>
+      <div v-else-if="music.filteredTracks.length" class="track-rows">
         <div
           v-for="(track, index) in music.filteredTracks.slice(0, 5)"
           :key="track.id"
@@ -116,11 +132,18 @@ const music = useMusicStore()
       </div>
       <div v-else class="empty-search">
         <span class="empty-search-icon" aria-hidden="true">⌕</span>
-        <p>Nessun brano trovato</p>
-        <span>Prova con un altro titolo, artista o album.</span>
+        <p>{{ music.searchQuery ? 'Nessun brano trovato' : 'La tua libreria è vuota' }}</p>
+        <span>
+          {{
+            music.searchQuery
+              ? 'Prova con un altro titolo, artista o album.'
+              : 'Aggiungi i tuoi MP3 per ascoltarli qui.'
+          }}
+        </span>
+        <RouterLink v-if="!music.searchQuery" class="text-link" to="/library">
+          Aggiungi un MP3 <span aria-hidden="true">↗</span>
+        </RouterLink>
       </div>
     </div>
-
-    <p class="demo-caption">Esempi dimostrativi · i tuoi brani appariranno qui</p>
   </section>
 </template>

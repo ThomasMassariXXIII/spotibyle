@@ -37,6 +37,7 @@ bun dev
 
 The development server proxies `/api` requests to `http://localhost:8080`.
 Set `VITE_API_BASE_URL` to the API base URL when the backend is hosted elsewhere.
+The authenticated library supports MP3 uploads and playback; the backend enforces a 25 MB file limit.
 
 ### Type-Check, Compile and Minify for Production
 

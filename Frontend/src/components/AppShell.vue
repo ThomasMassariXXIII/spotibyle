@@ -1,18 +1,30 @@
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import BrandMark from './BrandMark.vue'
 import { useMusicStore } from '../stores/music'
 import { useAuthStore } from '../stores/auth'
-import { useRouter } from 'vue-router'
 
 const music = useMusicStore()
 const auth = useAuthStore()
 const router = useRouter()
+const audioElement = ref<HTMLAudioElement | null>(null)
 
 function focusSearch() {
   document.querySelector<HTMLInputElement>('#track-search')?.focus()
 }
 
+onMounted(() => {
+  music.setAudioElement(audioElement.value)
+  void music.loadTracks()
+})
+
+onBeforeUnmount(() => {
+  music.setAudioElement(null)
+})
+
 async function logout() {
+  music.reset()
   auth.logout()
   await router.replace({ name: 'login' })
 }
@@ -96,7 +108,6 @@ async function logout() {
         </label>
 
         <div class="topbar-actions">
-          <span class="preview-badge"><span></span> Anteprima</span>
           <RouterLink
             v-if="!auth.isAuthenticated"
             class="avatar"
@@ -141,7 +152,14 @@ async function logout() {
           <strong>{{ music.selectedTrack?.title ?? 'Scegli un brano' }}</strong>
           <span>{{ music.selectedTrack?.artist ?? 'La tua musica ti aspetta' }}</span>
         </div>
-        <span class="preview-label">ANTEPRIMA</span>
+        <span
+          v-if="music.playbackError"
+          class="player-error"
+          role="status"
+        >
+          {{ music.playbackError }}
+          <RouterLink v-if="!auth.isAuthenticated" to="/login">Accedi</RouterLink>
+        </span>
       </div>
 
       <div class="player-center">
@@ -154,8 +172,14 @@ async function logout() {
           <button
             class="main-play-button"
             type="button"
-            :aria-label="music.isPlaying ? 'Metti in pausa' : 'Riproduci'"
-            :disabled="!music.selectedTrack"
+            :aria-label="
+              music.isLoadingPlayback
+                ? 'Caricamento del brano'
+                : music.isPlaying
+                  ? 'Metti in pausa'
+                  : 'Riproduci'
+            "
+            :disabled="!music.selectedTrack || music.isLoadingPlayback"
             @click="music.togglePlayback()"
           >
             <svg v-if="music.isPlaying" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -174,14 +198,17 @@ async function logout() {
         <div class="progress-row">
           <span>{{ music.currentTime }}</span>
           <input
-            v-model.number="music.progress"
+            :value="music.currentTimeSeconds"
             type="range"
             min="0"
-            max="100"
+            :max="music.durationSeconds"
+            step="0.1"
             :style="{ '--progress': `${music.progress}%` }"
             aria-label="Avanzamento del brano"
+            :disabled="!music.selectedTrack"
+            @input="music.seekTo"
           >
-          <span>{{ music.selectedTrack?.duration ?? '0:00' }}</span>
+          <span>{{ music.selectedTrack ? music.duration : '0:00' }}</span>
         </div>
       </div>
 
@@ -190,9 +217,28 @@ async function logout() {
           <path d="M4 10v4h4l5 4V6l-5 4H4Z" />
           <path d="M16 9a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12" />
         </svg>
-        <input v-model.number="music.volume" type="range" min="0" max="100" :style="{ '--progress': `${music.volume}%` }" aria-label="Volume">
+        <input
+          :value="music.volume"
+          type="range"
+          min="0"
+          max="100"
+          :style="{ '--progress': `${music.volume}%` }"
+          aria-label="Volume"
+          @input="music.setVolume"
+        >
       </div>
     </footer>
+    <audio
+      ref="audioElement"
+      hidden
+      preload="none"
+      @timeupdate="music.syncAudioTime"
+      @loadedmetadata="music.syncAudioDuration"
+      @play="music.handleAudioPlay"
+      @pause="music.handleAudioPause"
+      @ended="music.handleAudioEnded"
+      @error="music.handleAudioError"
+    ></audio>
   </div>
 </template>
 
@@ -1156,11 +1202,19 @@ a {
   font-size: 11px;
 }
 
-.demo-caption {
-  margin-top: 11px;
-  color: #8589a2;
-  font-size: 9px;
-  text-align: right;
+.empty-search :is(a, .track-load-retry) {
+  margin-top: 12px;
+  color: var(--accent-cyan);
+  font-size: 11px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.track-load-retry {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
 }
 
 .player-bar {
@@ -1218,6 +1272,17 @@ a {
   white-space: nowrap;
 }
 
+.now-playing-copy .player-error {
+  color: #e7d8a7;
+  font-size: 8px;
+}
+
+.player-error a {
+  margin-left: 4px;
+  color: var(--accent-cyan);
+  text-decoration: underline;
+}
+
 .now-playing-copy strong {
   color: #ecebfa;
   font-size: 10px;
@@ -1227,17 +1292,6 @@ a {
 .now-playing-copy span {
   color: #969ab2;
   font-size: 9px;
-}
-
-.preview-label {
-  margin-left: 5px;
-  padding: 4px 6px;
-  border: 1px solid rgb(105 225 210 / 20%);
-  border-radius: 4px;
-  color: #82d8cb;
-  font-size: 7px;
-  font-weight: 750;
-  letter-spacing: 0.8px;
 }
 
 .player-center {
@@ -1654,10 +1708,6 @@ a {
   .player-cover {
     width: 39px;
     height: 39px;
-  }
-
-  .preview-label {
-    display: none;
   }
 
   .player-center {
