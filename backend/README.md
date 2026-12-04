@@ -34,6 +34,15 @@ including open-ended and suffix ranges. It returns `206 Partial Content` with th
 range headers, `416 Range Not Satisfiable` for invalid ranges, and streams audio in chunks
 read directly from PostgreSQL.
 
+Any active authenticated user can delete a track with `DELETE /api/tracks/{id}`. The audio
+record is removed through the database foreign key's `ON DELETE CASCADE`.
+
+Run the focused range and track endpoint tests with:
+
+```shell script
+./mvnw -Dtest=ByteRangeTest,TrackResourceTest test
+```
+
 Configure these environment variables before starting the backend:
 
 - `DATABASE_USERNAME` and `DATABASE_PASSWORD`
