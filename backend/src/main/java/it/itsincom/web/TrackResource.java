@@ -4,21 +4,26 @@ import it.itsincom.persistence.entity.Track;
 import it.itsincom.persistence.entity.User;
 import it.itsincom.service.TrackService;
 import it.itsincom.service.UserService;
+import it.itsincom.service.model.ByteRange;
 import it.itsincom.service.model.TrackUploadResult;
 import it.itsincom.web.mapper.TrackMapper;
 import it.itsincom.web.model.ErrorResponse;
 import it.itsincom.web.model.TrackDTO;
 import io.quarkus.security.Authenticated;
+import io.smallrye.common.annotation.Blocking;
 import jakarta.annotation.security.DenyAll;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.StreamingOutput;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
@@ -27,6 +32,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Path("/api/tracks")
 @ApplicationScoped
@@ -67,6 +73,68 @@ public class TrackResource {
         }
 
         return Response.ok(tracks).build();
+    }
+
+    @GET
+    @Path("/{id}/stream")
+    @Produces("audio/mpeg")
+    @Authenticated
+    @Blocking
+    public Response streamTrack(@PathParam("id") int trackId, @HeaderParam("Range") String rangeHeader) {
+        if (trackId <= 0) {
+            return Response.status(Response.Status.NOT_FOUND).build();
+        }
+
+        Track track = trackService.getTrack(trackId);
+        if (track == null || !trackService.hasAudio(trackId)) {
+            return Response.status(Response.Status.NOT_FOUND)
+                    .entity(new ErrorResponse("track_not_found"))
+                    .type(MediaType.APPLICATION_JSON)
+                    .build();
+        }
+
+        long totalSize = track.getSizeBytes();
+        Optional<ByteRange> requestedRange = rangeHeader == null
+                ? Optional.empty()
+                : ByteRange.parse(rangeHeader, totalSize);
+        if (rangeHeader != null && requestedRange.isEmpty()) {
+            return Response.status(Response.Status.REQUESTED_RANGE_NOT_SATISFIABLE)
+                    .header("Accept-Ranges", "bytes")
+                    .header("Content-Range", "bytes */" + totalSize)
+                    .build();
+        }
+
+        ByteRange byteRange = requestedRange.orElse(new ByteRange(0, totalSize - 1));
+        StreamingOutput stream = output -> {
+            long offset = byteRange.start();
+            while (offset <= byteRange.end()) {
+                int chunkLength = (int) Math.min(256 * 1024L, byteRange.end() - offset + 1);
+                byte[] chunk = trackService.getAudioChunk(trackId, offset, chunkLength);
+                if (chunk == null || chunk.length != chunkLength) {
+                    throw new IOException("Impossibile leggere l'audio richiesto dal database.");
+                }
+
+                output.write(chunk);
+                output.flush();
+                offset += chunk.length;
+            }
+        };
+
+        Response.ResponseBuilder response = Response.status(
+                        requestedRange.isPresent()
+                                ? Response.Status.PARTIAL_CONTENT
+                                : Response.Status.OK)
+                .type(track.getMimeType())
+                .header("Accept-Ranges", "bytes")
+                .header("Content-Length", byteRange.length())
+                .entity(stream);
+
+        if (requestedRange.isPresent()) {
+            response.header("Content-Range",
+                    "bytes " + byteRange.start() + "-" + byteRange.end() + "/" + totalSize);
+        }
+
+        return response.build();
     }
 
     @POST

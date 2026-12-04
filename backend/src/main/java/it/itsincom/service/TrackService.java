@@ -3,6 +3,7 @@ package it.itsincom.service;
 import it.itsincom.persistence.entity.Track;
 import it.itsincom.persistence.entity.User;
 import it.itsincom.persistence.repository.TrackRepository;
+import it.itsincom.service.model.ByteRange;
 import it.itsincom.service.model.TrackUploadResult;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
@@ -42,6 +43,21 @@ public class TrackService {
         }
 
         return trackRepository.searchByTitleOrArtist(searchTerm.trim());
+    }
+
+    @Transactional
+    public Track getTrack(int trackId) {
+        return trackRepository.findById(trackId);
+    }
+
+    @Transactional
+    public boolean hasAudio(int trackId) {
+        return trackRepository.hasAudio(trackId);
+    }
+
+    @Transactional
+    public byte[] getAudioChunk(int trackId, long offset, int length) {
+        return trackRepository.findAudioChunk(trackId, offset, length);
     }
 
     @Transactional

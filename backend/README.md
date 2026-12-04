@@ -29,6 +29,11 @@ The authenticated `POST /api/tracks` endpoint accepts an MP3 in the multipart fi
 Uploads are limited to 25 MiB, validated by extension, MIME type, and MP3 signature, and
 stored in PostgreSQL with metadata read from ID3 tags (or sensible title/artist fallbacks).
 
+The authenticated `GET /api/tracks/{id}/stream` endpoint supports single byte ranges,
+including open-ended and suffix ranges. It returns `206 Partial Content` with the appropriate
+range headers, `416 Range Not Satisfiable` for invalid ranges, and streams audio in chunks
+read directly from PostgreSQL.
+
 Configure these environment variables before starting the backend:
 
 - `DATABASE_USERNAME` and `DATABASE_PASSWORD`
