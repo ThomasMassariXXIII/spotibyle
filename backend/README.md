@@ -21,6 +21,10 @@ The API provides `POST /api/auth/register`, `POST /api/auth/login`, and the auth
 Passwords are stored as BCrypt hashes; registration creates users with the `USER` role.
 Access tokens use RS256 and expire after one hour.
 
+The authenticated `GET /api/tracks` endpoint returns track metadata ordered newest first.
+An optional `q` query parameter searches titles and artists; audio bytes are never included
+in the list response.
+
 Configure these environment variables before starting the backend:
 
 - `DATABASE_USERNAME` and `DATABASE_PASSWORD`
