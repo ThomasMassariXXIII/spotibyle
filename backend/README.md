@@ -14,6 +14,22 @@ You can run your application in dev mode that enables live coding using:
 
 > **_NOTE:_**  Quarkus now ships with a Dev UI, which is available in dev mode only at <http://localhost:8080/q/dev/>.
 
+## User authentication
+
+The API provides `POST /api/auth/register`, `POST /api/auth/login`, and the authenticated
+`GET /api/auth/me`. Login accepts an `identifier` containing either the email or username.
+Passwords are stored as BCrypt hashes; registration creates users with the `USER` role.
+Access tokens use RS256 and expire after one hour.
+
+Configure these environment variables before starting the backend:
+
+- `DATABASE_USERNAME` and `DATABASE_PASSWORD`
+- `DATABASE_URL` (optional; defaults to `jdbc:postgresql://localhost:5432/spotibyle`)
+- `JWT_PRIVATE_KEY_LOCATION` and `JWT_PUBLIC_KEY_LOCATION`, pointing to an RS256 PEM key pair
+
+Keep the private key and database credentials outside the repository. Send the returned
+`accessToken` as an `Authorization: Bearer <token>` header when calling `/api/auth/me`.
+
 ## Packaging and running the application
 
 The application can be packaged using:
