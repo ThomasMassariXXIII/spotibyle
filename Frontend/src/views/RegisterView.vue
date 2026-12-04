@@ -1,22 +1,37 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import BrandMark from '../components/BrandMark.vue'
+import { getAuthErrorMessage, useAuthStore } from '../stores/auth'
 
 const name = ref('')
 const email = ref('')
 const password = ref('')
 const confirmPassword = ref('')
 const showPasswords = ref(false)
+const isSubmitting = ref(false)
 const message = ref('')
+const auth = useAuthStore()
+const router = useRouter()
 
-function submitRegistration() {
+async function submitRegistration() {
+  if (isSubmitting.value) return
+
   if (password.value !== confirmPassword.value) {
     message.value = 'Le password non coincidono.'
     return
   }
 
-  message.value = 'La registrazione sarà disponibile quando l’autenticazione sarà attiva.'
+  isSubmitting.value = true
+  message.value = ''
+  try {
+    await auth.register(name.value, email.value, password.value)
+    await router.replace({ name: 'home' })
+  } catch (error) {
+    message.value = getAuthErrorMessage(error)
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 
@@ -60,14 +75,16 @@ function submitRegistration() {
         </div>
 
         <form class="register-form" @submit.prevent="submitRegistration">
-          <label for="register-name">Nome</label>
+          <label for="register-name">Nome utente</label>
           <input
             id="register-name"
             v-model="name"
             name="name"
             type="text"
-            placeholder="Il tuo nome"
-            autocomplete="name"
+            placeholder="Scegli un nome utente"
+            autocomplete="username"
+            minlength="3"
+            maxlength="50"
             required
           />
 
@@ -121,8 +138,9 @@ function submitRegistration() {
             @input="message = ''"
           />
 
-          <button class="submit-button" type="submit">
-            Crea account <span aria-hidden="true">→</span>
+          <button class="submit-button" type="submit" :disabled="isSubmitting">
+            {{ isSubmitting ? 'Registrazione in corso…' : 'Crea account' }}
+            <span v-if="!isSubmitting" aria-hidden="true">→</span>
           </button>
           <p v-if="message" class="form-message" role="status">{{ message }}</p>
         </form>
@@ -482,6 +500,12 @@ function submitRegistration() {
 .submit-button:hover {
   filter: brightness(1.08);
   transform: translateY(-1px);
+}
+
+.submit-button:disabled {
+  cursor: wait;
+  filter: saturate(0.7);
+  transform: none;
 }
 
 .submit-button:focus-visible,

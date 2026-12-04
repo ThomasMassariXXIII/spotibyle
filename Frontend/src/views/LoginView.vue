@@ -1,15 +1,31 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import BrandMark from '../components/BrandMark.vue'
+import { getAuthErrorMessage, useAuthStore } from '../stores/auth'
 
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
+const remember = ref(false)
+const isSubmitting = ref(false)
 const message = ref('')
+const auth = useAuthStore()
+const router = useRouter()
 
-function submitLogin() {
-  message.value = 'L’accesso sarà disponibile quando l’autenticazione sarà attiva.'
+async function submitLogin() {
+  if (isSubmitting.value) return
+
+  isSubmitting.value = true
+  message.value = ''
+  try {
+    await auth.login(email.value, password.value, remember.value)
+    await router.replace({ name: 'home' })
+  } catch (error) {
+    message.value = getAuthErrorMessage(error)
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 
@@ -58,14 +74,14 @@ function submitLogin() {
         </div>
 
         <form class="login-form" @submit.prevent="submitLogin">
-          <label for="login-email">Email</label>
+          <label for="login-email">Email o nome utente</label>
           <input
             id="login-email"
             v-model="email"
-            name="email"
-            type="email"
+            name="identifier"
+            type="text"
             placeholder="nome@esempio.it"
-            autocomplete="email"
+            autocomplete="username"
             required
           />
 
@@ -101,13 +117,14 @@ function submitLogin() {
           </div>
 
           <label class="remember-option">
-            <input type="checkbox" name="remember" />
+            <input v-model="remember" type="checkbox" name="remember" />
             <span class="custom-checkbox" aria-hidden="true"></span>
             <span>Resta connesso</span>
           </label>
 
-          <button class="submit-button" type="submit">
-            Accedi <span aria-hidden="true">→</span>
+          <button class="submit-button" type="submit" :disabled="isSubmitting">
+            {{ isSubmitting ? 'Accesso in corso…' : 'Accedi' }}
+            <span v-if="!isSubmitting" aria-hidden="true">→</span>
           </button>
           <p v-if="message" class="form-message" role="status">{{ message }}</p>
         </form>
@@ -541,6 +558,12 @@ function submitLogin() {
 .submit-button:hover {
   filter: brightness(1.08);
   transform: translateY(-1px);
+}
+
+.submit-button:disabled {
+  cursor: wait;
+  filter: saturate(0.7);
+  transform: none;
 }
 
 .submit-button:focus-visible,

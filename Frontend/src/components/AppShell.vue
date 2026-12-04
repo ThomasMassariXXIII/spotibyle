@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import BrandMark from './BrandMark.vue'
 import { useMusicStore } from '../stores/music'
+import { useAuthStore } from '../stores/auth'
+import { useRouter } from 'vue-router'
 
 const music = useMusicStore()
+const auth = useAuthStore()
+const router = useRouter()
 
 function focusSearch() {
   document.querySelector<HTMLInputElement>('#track-search')?.focus()
+}
+
+async function logout() {
+  auth.logout()
+  await router.replace({ name: 'login' })
 }
 </script>
 
@@ -88,7 +97,24 @@ function focusSearch() {
 
         <div class="topbar-actions">
           <span class="preview-badge"><span></span> Anteprima</span>
-          <RouterLink class="avatar" to="/login" aria-label="Accedi al tuo account">M</RouterLink>
+          <RouterLink
+            v-if="!auth.isAuthenticated"
+            class="avatar"
+            to="/login"
+            aria-label="Accedi al tuo account"
+          >
+            M
+          </RouterLink>
+          <button
+            v-else
+            class="avatar"
+            type="button"
+            :aria-label="`Esci dall’account ${auth.user?.username ?? ''}`"
+            :title="`Account: ${auth.user?.username ?? ''} — Esci`"
+            @click="logout"
+          >
+            {{ auth.user?.username.charAt(0).toUpperCase() ?? 'U' }}
+          </button>
         </div>
       </header>
 
