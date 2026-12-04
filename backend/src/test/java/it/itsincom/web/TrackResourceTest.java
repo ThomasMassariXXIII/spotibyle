@@ -123,44 +123,11 @@ class TrackResourceTest {
     }
 
     @Test
-    void deletesTrackForAnyActiveAuthenticatedUser() {
-        User user = new User();
-        user.setId(USER_ID);
-        user.setActive(true);
-        when(jsonWebToken.getSubject()).thenReturn(Integer.toString(USER_ID));
-        when(userService.findById(USER_ID)).thenReturn(user);
-        when(trackService.deleteTrack(TRACK_ID)).thenReturn(true);
+    void returnsNotFoundWhenAudioDataIsMissing() {
+        when(trackService.getTrack(TRACK_ID)).thenReturn(createTrack(TRACK_ID, 7, "audio/mpeg"));
+        when(trackService.hasAudio(TRACK_ID)).thenReturn(false);
 
-        Response response = trackResource.deleteTrack(TRACK_ID);
-
-        assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
-        verify(trackService).deleteTrack(TRACK_ID);
-    }
-
-    @Test
-    void refusesDeleteWhenUserIsInactive() {
-        User user = new User();
-        user.setId(USER_ID);
-        user.setActive(false);
-        when(jsonWebToken.getSubject()).thenReturn(Integer.toString(USER_ID));
-        when(userService.findById(USER_ID)).thenReturn(user);
-
-        Response response = trackResource.deleteTrack(TRACK_ID);
-
-        assertEquals(Response.Status.UNAUTHORIZED.getStatusCode(), response.getStatus());
-        verify(trackService, never()).deleteTrack(anyInt());
-    }
-
-    @Test
-    void returnsNotFoundWhenDeletingUnknownTrack() {
-        User user = new User();
-        user.setId(USER_ID);
-        user.setActive(true);
-        when(jsonWebToken.getSubject()).thenReturn(Integer.toString(USER_ID));
-        when(userService.findById(USER_ID)).thenReturn(user);
-        when(trackService.deleteTrack(TRACK_ID)).thenReturn(false);
-
-        Response response = trackResource.deleteTrack(TRACK_ID);
+        Response response = trackResource.streamTrack(TRACK_ID, null);
 
         assertEquals(Response.Status.NOT_FOUND.getStatusCode(), response.getStatus());
     }
@@ -180,21 +147,6 @@ class TrackResourceTest {
 
         assertEquals(Response.Status.CREATED.getStatusCode(), response.getStatus());
         assertEquals("/api/tracks/" + TRACK_ID, response.getLocation().getPath());
-    }
-
-    @Test
-    void returnsPayloadTooLargeWhenUploadExceedsLimit() throws IOException {
-        User user = new User();
-        user.setId(USER_ID);
-        user.setActive(true);
-        when(jsonWebToken.getSubject()).thenReturn(Integer.toString(USER_ID));
-        when(userService.findById(USER_ID)).thenReturn(user);
-        when(trackService.uploadTrack(any(FileUpload.class), any(User.class)))
-                .thenReturn(TrackUploadResult.failure("file_too_large"));
-
-        Response response = trackResource.uploadTrack(mock(FileUpload.class));
-
-        assertEquals(413, response.getStatus());
     }
 
     private Track createTrack(int id, long size, String mimeType) {

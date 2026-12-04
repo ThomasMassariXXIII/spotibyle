@@ -3,7 +3,6 @@ package it.itsincom.service;
 import it.itsincom.persistence.entity.Track;
 import it.itsincom.persistence.entity.User;
 import it.itsincom.persistence.repository.TrackRepository;
-import it.itsincom.service.model.ByteRange;
 import it.itsincom.service.model.TrackUploadResult;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
@@ -58,11 +57,6 @@ public class TrackService {
     @Transactional
     public byte[] getAudioChunk(int trackId, long offset, int length) {
         return trackRepository.findAudioChunk(trackId, offset, length);
-    }
-
-    @Transactional
-    public boolean deleteTrack(int trackId) {
-        return trackRepository.deleteById(trackId);
     }
 
     @Transactional

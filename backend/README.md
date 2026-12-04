@@ -29,15 +29,11 @@ The authenticated `POST /api/tracks` endpoint accepts an MP3 in the multipart fi
 Uploads are limited to 25 MiB, validated by extension, MIME type, and MP3 signature, and
 stored in PostgreSQL with metadata read from ID3 tags (or sensible title/artist fallbacks).
 
-The authenticated `GET /api/tracks/{id}/stream` endpoint supports single byte ranges,
-including open-ended and suffix ranges. It returns `206 Partial Content` with the appropriate
-range headers, `416 Range Not Satisfiable` for invalid ranges, and streams audio in chunks
-read directly from PostgreSQL.
+The authenticated `GET /api/tracks/{id}/stream` endpoint streams audio in chunks from
+PostgreSQL and supports single byte ranges, including open-ended and suffix ranges. It returns
+`206 Partial Content` with range headers, or `416 Range Not Satisfiable` for invalid ranges.
 
-Any active authenticated user can delete a track with `DELETE /api/tracks/{id}`. The audio
-record is removed through the database foreign key's `ON DELETE CASCADE`.
-
-Run the focused range and track endpoint tests with:
+Run the byte-range and track-resource tests with:
 
 ```shell script
 ./mvnw -Dtest=ByteRangeTest,TrackResourceTest test

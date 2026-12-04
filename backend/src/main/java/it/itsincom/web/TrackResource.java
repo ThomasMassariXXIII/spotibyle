@@ -14,12 +14,11 @@ import io.smallrye.common.annotation.Blocking;
 import jakarta.annotation.security.DenyAll;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.ws.rs.Consumes;
-import jakarta.ws.rs.DELETE;
-import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
-import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
@@ -159,32 +158,6 @@ public class TrackResource {
         return Response.created(URI.create("/api/tracks/" + trackDTO.getId()))
                 .entity(trackDTO)
                 .build();
-    }
-
-    @DELETE
-    @Path("/{id}")
-    @Produces(MediaType.APPLICATION_JSON)
-    @Authenticated
-    public Response deleteTrack(@PathParam("id") int trackId) {
-        if (trackId <= 0) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(new ErrorResponse("track_not_found"))
-                    .build();
-        }
-
-        if (getActiveUser() == null) {
-            return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(new ErrorResponse("user_not_active"))
-                    .build();
-        }
-
-        if (!trackService.deleteTrack(trackId)) {
-            return Response.status(Response.Status.NOT_FOUND)
-                    .entity(new ErrorResponse("track_not_found"))
-                    .build();
-        }
-
-        return Response.noContent().build();
     }
 
     private User getActiveUser() {
