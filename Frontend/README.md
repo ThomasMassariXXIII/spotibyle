@@ -35,8 +35,9 @@ bun install
 bun dev
 ```
 
-The development server proxies `/api` requests to `http://localhost:8080`.
+The frontend sends API requests to `http://localhost:8080/api` by default.
 Set `VITE_API_BASE_URL` to the API base URL when the backend is hosted elsewhere.
+To route requests through the Vite development proxy instead, set `VITE_API_BASE_URL=/api`.
 The authenticated library supports MP3 uploads and playback; the backend enforces a 25 MB file limit.
 
 ### Type-Check, Compile and Minify for Production
