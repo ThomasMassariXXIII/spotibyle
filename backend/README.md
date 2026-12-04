@@ -25,6 +25,10 @@ The authenticated `GET /api/tracks` endpoint returns track metadata ordered newe
 An optional `q` query parameter searches titles and artists; audio bytes are never included
 in the list response.
 
+The authenticated `POST /api/tracks` endpoint accepts an MP3 in the multipart field `file`.
+Uploads are limited to 25 MiB, validated by extension, MIME type, and MP3 signature, and
+stored in PostgreSQL with metadata read from ID3 tags (or sensible title/artist fallbacks).
+
 Configure these environment variables before starting the backend:
 
 - `DATABASE_USERNAME` and `DATABASE_PASSWORD`
