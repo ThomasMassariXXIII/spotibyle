@@ -60,6 +60,11 @@ public class TrackService {
     }
 
     @Transactional
+    public boolean deleteTrack(int trackId) {
+        return trackRepository.deleteById(trackId);
+    }
+
+    @Transactional
     public TrackUploadResult uploadTrack(FileUpload file, User uploadedBy) throws IOException {
         if (file == null || file.fileName() == null || file.fileName().isBlank()) {
             return TrackUploadResult.failure("file_required");

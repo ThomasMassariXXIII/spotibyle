@@ -133,6 +133,58 @@ class TrackResourceTest {
     }
 
     @Test
+    void deletesTrackForAnyActiveAuthenticatedUser() {
+        User user = new User();
+        user.setId(USER_ID);
+        user.setActive(true);
+        when(jsonWebToken.getSubject()).thenReturn(Integer.toString(USER_ID));
+        when(userService.findById(USER_ID)).thenReturn(user);
+        when(trackService.deleteTrack(TRACK_ID)).thenReturn(true);
+
+        Response response = trackResource.deleteTrack(TRACK_ID);
+
+        assertEquals(Response.Status.NO_CONTENT.getStatusCode(), response.getStatus());
+        verify(trackService).deleteTrack(TRACK_ID);
+    }
+
+    @Test
+    void refusesDeleteWhenUserIsInactive() {
+        User user = new User();
+        user.setId(USER_ID);
+        user.setActive(false);
+        when(jsonWebToken.getSubject()).thenReturn(Integer.toString(USER_ID));
+        when(userService.findById(USER_ID)).thenReturn(user);
+
+        Response response = trackResource.deleteTrack(TRACK_ID);
+
+        assertEquals(Response.Status.UNAUTHORIZED.getStatusCode(), response.getStatus());
+        verify(trackService, never()).deleteTrack(anyInt());
+    }
+
+    @Test
+    void returnsNotFoundWhenDeletingUnknownTrack() {
+        User user = new User();
+        user.setId(USER_ID);
+        user.setActive(true);
+        when(jsonWebToken.getSubject()).thenReturn(Integer.toString(USER_ID));
+        when(userService.findById(USER_ID)).thenReturn(user);
+        when(trackService.deleteTrack(TRACK_ID)).thenReturn(false);
+
+        Response response = trackResource.deleteTrack(TRACK_ID);
+
+        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), response.getStatus());
+    }
+
+    @Test
+    void rejectsNonPositiveTrackIdBeforeCheckingUser() {
+        Response response = trackResource.deleteTrack(0);
+
+        assertEquals(Response.Status.NOT_FOUND.getStatusCode(), response.getStatus());
+        verify(userService, never()).findById(anyInt());
+        verify(trackService, never()).deleteTrack(anyInt());
+    }
+
+    @Test
     void returnsCreatedWhenUploadSucceeds() throws IOException {
         User user = new User();
         user.setId(USER_ID);

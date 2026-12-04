@@ -33,6 +33,9 @@ The authenticated `GET /api/tracks/{id}/stream` endpoint streams audio in chunks
 PostgreSQL and supports single byte ranges, including open-ended and suffix ranges. It returns
 `206 Partial Content` with range headers, or `416 Range Not Satisfiable` for invalid ranges.
 
+Any active authenticated user can delete a track with `DELETE /api/tracks/{id}`. The related
+audio data is deleted through the database foreign key's `ON DELETE CASCADE`.
+
 Run the byte-range and track-resource tests with:
 
 ```shell script
