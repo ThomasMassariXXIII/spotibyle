@@ -51,6 +51,27 @@ Configure these environment variables before starting the backend:
 Keep the private key and database credentials outside the repository. Send the returned
 `accessToken` as an `Authorization: Bearer <token>` header when calling `/api/auth/me`.
 
+## Running the full stack with Docker Compose
+
+From the repository root, copy `.env.example` to `.env`, set a strong
+`POSTGRES_PASSWORD`, and generate an RS256 key pair at the paths configured by
+`JWT_PRIVATE_KEY_FILE` and `JWT_PUBLIC_KEY_FILE`. Set `LOCAL_UID` and
+`LOCAL_GID` to the output of `id -u` and `id -g` so the non-root backend process
+can read the private key file. For the defaults, run:
+
+```shell
+cp .env.example .env
+mkdir -p secrets
+openssl genrsa -out secrets/jwt-private.pem 2048
+openssl rsa -in secrets/jwt-private.pem -pubout -out secrets/jwt-public.pem
+docker compose up --build
+```
+
+The frontend is available at <http://localhost:8081>; PostgreSQL is published on
+port `5432`. The database schema is initialized on the first start and persisted
+in the `pgdata` volume. Do not reuse the development key pair or `.env` values
+in production.
+
 ## Packaging and running the application
 
 The application can be packaged using:
