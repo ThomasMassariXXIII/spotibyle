@@ -5,8 +5,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-spotibyle}
       POSTGRES_USER: ${POSTGRES_USER:-spotibyle}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    # Nessuna porta pubblicata: solo il backend condivide questa rete
+    networks:
+      - db
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/init.sql:/docker-entrypoint-initdb.d/001-init.sql:ro
@@ -35,8 +36,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    expose:
-      - "8080"
+    networks:
+      - db
+      - web
+    ports:
+      - "8083:8080"
     restart: unless-stopped
 
   frontend:
@@ -46,9 +50,17 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    networks:
+      - web
     ports:
-      - "8081:80"
+      - "4203:80"
     restart: unless-stopped
+
+networks:
+  # internal: nessun accesso da e verso l'esterno
+  db:
+    internal: true
+  web:
 
 volumes:
   pgdata:
