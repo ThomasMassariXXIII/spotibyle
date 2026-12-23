@@ -97,7 +97,8 @@ public class TrackService {
 
         AudioFile audioFile;
         try {
-            audioFile = AudioFileIO.read(filePath.toFile());
+            // Il file temporaneo di Quarkus non ha estensione: il formato va indicato esplicitamente
+            audioFile = AudioFileIO.readAs(filePath.toFile(), "mp3");
         } catch (CannotReadException
                  | IOException
                  | InvalidAudioFrameException
