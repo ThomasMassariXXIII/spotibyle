@@ -67,9 +67,10 @@ openssl rsa -in secrets/jwt-private.pem -pubout -out secrets/jwt-public.pem
 docker compose up --build
 ```
 
-The frontend is available at <http://localhost:8081>; PostgreSQL is published on
-port `5432`. The database schema is initialized on the first start and persisted
-in the `pgdata` volume. Do not reuse the development key pair or `.env` values
+The frontend is available at <http://localhost:4203> and the backend API at
+<http://localhost:8083/api>. PostgreSQL is not published on the host: only the
+backend can reach it. The database schema is initialized on the first start and
+persisted in the `pgdata` volume. Do not reuse the development key pair or `.env` values
 in production.
 
 ## Packaging and running the application
