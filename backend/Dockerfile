@@ -1,12 +1,12 @@
-FROM maven:3.9-eclipse-temurin-21 AS build
+FROM maven:3.9-eclipse-temurin-21-alpine AS build
 
 WORKDIR /workspace
 
-COPY mvnw pom.xml ./
-COPY .mvn .mvn
+COPY pom.xml ./
 COPY src src
 
-RUN chmod +x mvnw && ./mvnw --batch-mode package -DskipTests
+# La cache di ~/.m2 evita di riscaricare le dipendenze a ogni build
+RUN --mount=type=cache,target=/root/.m2 mvn --batch-mode package -DskipTests
 
 FROM eclipse-temurin:21-jre-jammy
 
